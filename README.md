@@ -1,6 +1,7 @@
 # NoxQuantum — website
 
-Website for NoxQuantum: a short landing page and a black, article-style `/research` page. Vite + Preact + TypeScript, pre-rendered to static HTML at build time.
+A single-page thesis for NoxQuantum, at [noxquantum.com](https://noxquantum.com). Static HTML, one small
+TypeScript module and one stylesheet, built with Vite. No framework, no third-party requests, no cookies.
 
 ## Run it
 
@@ -9,19 +10,28 @@ npm install
 npm run dev      # http://localhost:5173/
 ```
 
-## Pages
+## What's where
 
-| Route       | What it is                                                                 |
-| ----------- | -------------------------------------------------------------------------- |
-| `/`         | Hero, thesis, why Africa and the first problem (compact models)            |
-| `/research` | NEC compression results, retained accuracy and the CPU inference prototype |
-| `/blog`     | Technical article index; currently links to the NEC research article       |
-| `/privacy`  | Static privacy note                                                        |
+| File             | What it is                                                                                   |
+| ---------------- | -------------------------------------------------------------------------------------------- |
+| `index.html`     | All copy, meta tags (title, description, Open Graph, Twitter) and structured data            |
+| `src/style.css`  | Layout, type and the scroll-driven "ink" fill on each statement (pure CSS, no JS)            |
+| `src/field.ts`   | The canvas: a drifting cloud of points that condenses into the logo mark as the page scrolls |
+| `src/main.ts`    | Entry point                                                                                  |
+| `vite.config.ts` | Build plugin: host rewriting, robots tags, robots.txt, sitemap, inlined CSS, font preload    |
+| `public/`        | Favicons, `og-image.png` (1200×630 social preview), web manifest, 404 page                   |
 
-Routes are listed in `src/routes.ts`. There is no client-side router: each route is rendered to its
-own HTML file at build time (`scripts/prerender.mjs`), with its own title, description and preview
-tags, and Vercel serves `/research` from `research.html` (`cleanUrls`). To add a page, add a route,
-a component under `src/pages/`, and a case in `src/App.tsx`.
+The contact address (`founders@noxquantum.com`) appears in `index.html` three times: the header link, the
+closing link and the structured data.
+
+Fonts are self-hosted from Fontsource, Latin subset only: Newsreader (display) and Geist Mono (everything else).
+
+## Behaviour worth knowing
+
+- Without JavaScript the page is complete: all text is in the HTML; only the canvas and the rented → owned meter
+  are missing.
+- `prefers-reduced-motion`: the field stops drifting and only redraws on scroll; the ink fill is off.
+- The ink fill uses CSS scroll-driven animations. Browsers without them show the text at full contrast.
 
 ## Check and build
 
@@ -29,69 +39,15 @@ a component under `src/pages/`, and a case in `src/App.tsx`.
 npm run typecheck
 npm run lint
 npm run format:check
-npm run build    # typecheck, client build, SSR build, then pre-render into dist/
+npm run build    # typecheck, then vite build into dist/
 npm run preview
 ```
 
-Deploys on Vercel as a static site. `vercel.json` sets the build, clean URLs, security headers
-(including a strict CSP) and long-lived caching for `/assets`.
+## Deploy
 
-## Search
+Vercel, as a static site. `vercel.json` sets the build, security headers (including a strict CSP), long-lived
+caching for `/assets`, and redirects the retired `/research`, `/blog` and `/privacy` pages to `/`.
 
-Built in (see `scripts/prerender.mjs`):
-
-- Every page has its own title, description, canonical URL, Open Graph and Twitter tags, and robots
-  directives that allow large image previews and full-length snippets.
-- Structured data (JSON-LD) per page: an Organization, a WebSite, a WebPage (or an Article with dates for
-  `/research`) and a breadcrumb trail. The entities share stable `@id`s, so they reference each other.
-- A sitemap with dates, and a robots.txt that points at it. Preview deployments publish no sitemap and are
-  disallowed in robots.txt, so search engines only see production.
-- Server-rendered content: every page's text and headings exist in the HTML itself, not after JavaScript.
-
-What only you can do, once the domain is live:
-
-1. Add the property `https://noxquantum.com` in [Google Search Console](https://search.google.com/search-console).
-   Copy the token from the "HTML tag" option and set it as the `GOOGLE_SITE_VERIFICATION` environment variable in
-   Vercel; the next build adds the verification tag. Then submit `https://noxquantum.com/sitemap.xml`.
-2. Use the URL Inspection tool on `/` and `/research` and press "Request indexing".
-3. Check the [Rich Results Test](https://search.google.com/test/rich-results) on `/research`.
-4. Decide on AI crawlers. robots.txt currently allows all crawlers, including AI training crawlers. To opt
-   out of model training while staying in search, add `User-agent: Google-Extended` with `Disallow: /`.
-
-## Performance and scale
-
-The site is fully static: no server code, no database, no third-party requests. A first visit
-makes five requests (HTML, one script, one font, a manifest and the favicon) and transfers
-about 75 KB, of which the JavaScript is under 20 KB gzipped. Lighthouse scores 100 on performance,
-accessibility, best practices and SEO, on both mobile and desktop presets.
-
-What keeps it that way:
-
-- Preact instead of React (`react` is aliased to `preact/compat`), and no runtime dependencies
-  beyond that.
-- The app is pre-rendered, the stylesheet is inlined and the single font file is preloaded
-  (`scripts/prerender.mjs`).
-- Hashed assets are cached for a year; the HTML is cached at the edge for a day with
-  stale-while-revalidate (`vercel.json`).
-- Scroll-driven sections only do work while they are near the viewport, and below-the-fold
-  sections use `content-visibility`.
-
-Serving this to millions of people at once comes down to the CDN, not the code. Roughly 75 KB
-per first visit is about 0.75 TB for 10 million first visits (repeat visits only refetch the
-HTML), so check that your Vercel plan's bandwidth allowance covers a spike, or put a CDN such as
-Cloudflare in front. This has not been load-tested against the live deployment.
-
-## Before launch
-
-- **Absolute URLs follow the host.** The canonical URL, Open Graph image, sitemap and robots.txt are written at
-  build time (`scripts/prerender.mjs`) from the Vercel environment: the production domain (a custom domain once
-  one is attached) or the deployment's own URL. Set `SITE_URL` to override it. Link previews (WhatsApp, Slack, X)
-  only show the image if it is served from the address in the tag. Vercel's per-deployment preview links are
-  behind a login, so crawlers cannot preview them; share the production domain. Previews are cached, so a new
-  link (or the Facebook Sharing Debugger) is needed to refresh one.
-- Confirm `founders@noxquantum.com` receives mail.
-- `public/og-image.png` is the social preview (1200×630).
-
-## Research update
-
-The original homepage palette, circuit canvas, scroll animations, sheet transitions and tensor diagram remain. The ruler now animates measured serialized package sizes (13.48 → 2.46 GB), and the tensor section shows the full-model coefficient counts. Research and blog pages use a local Latin Modern serif for headings alongside the existing Inter body font. The serif font license is included under `public/fonts/`. Research charts render as native HTML and inline SVG in the existing black, white and gold palette; only chart marks animate, with reduced motion respected. Three scientific SVGs are available as downloads from `public/figures/`; the article links to the underlying experiment record.
+Absolute URLs in `index.html` are written for `https://noxquantum.com`. On Vercel preview deployments the build
+rewrites them to the deployment's URL, marks the page `noindex` and publishes a robots.txt that disallows
+everything and no sitemap. `SITE_URL` overrides the host; `GOOGLE_SITE_VERIFICATION` adds the Search Console tag.
